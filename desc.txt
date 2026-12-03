@@ -1,0 +1,41 @@
+* DESCRIÇÃO
+
+Desenvolver um programa compactador/descompactador de imagens bitmap (ou criar o seu próprio formato de imagem compactada).
+
+1. Para compactar, o programa deve receber um arquivo de imagem no formato bmp e salvá-lo em seu próprio formato compactado;
+
+2. Para descompactar, o programa deve receber um arquivo de imagem compactado em seu próprio formato e salvá-lo no formato bitmap;
+
+Obs.: Opcionalmente, ao invés de criar um programa separado, você pode apenas criar as opções de abrir e salvar imagens compactadas no seu processador de imagens feito na primeira etapa da disciplina.
+
+3. O seu formato compactado de imagem deve tirar proveito de, pelo menos, duas técnicas de compactação, sendo pelo menos uma delas, necessariamente, uma técnica sem perdas;
+
+3.1 No caso da implementação mínima, as duas técnicas utilizadas devem estar, necessariamente, entre aquelas vistas em sala de aula.
+
+4. Além do requisito básico, técnicas que não tenham sido discutidas em sala podem também ser utilizadas, desde que:
+
+4.1 Tenham sido criadas pela própria pessoa e sejam explicadas na apresentação;
+
+4.2 Ou, se criadas por outros, sejam completamente explicadas na apresentação e a implementação seja feita do princípio pela própria pessoa (não é permitido o uso de bibliotecas ou implementações de terceiros).
+
+5. Uma apresentação de, no máximo, 10 minutos, deve ser elaborada para explicar qual foi a estratégia de compactação aplicada (quais técnicas utilizadas, em que ordem, que método de conexão entre técnicas/algoritmos foi utilizado, etc).
+
+* AVALIAÇÃO
+
+1. Será atribuída uma nota de 0 a 10 para o trabalho, a qual constará como segunda avaliação da disciplina, tendo o mesmo peso do primeiro trabalho para fins de média;
+
+2. A apresentação valerá 15% da nota, enquanto a implementação valerá 85% da nota.
+
+3. Garantirá(ão) a nota 7,0 aquele(s) trabalho(s) com apresentação(ões) realizada(s) adequadamente e implementação(ões) funcionando corretamente (compactando e descompactando os arquivos) seguindo os requisitos mínimos (item 3 da descrição).
+
+4. Garantirá a nota 10,0 aquele trabalho que, além de apresentação adequada e implementação funcionando, ainda garantir, entre as equipes, a maior taxa de compressão e a menor degradação (no caso de uso de técnica com perdas).
+
+4.1 Os demais trabalhos que estiverem com implementação funcionando terão notas distribuídas proporcionalmente entre 7,0 e 10,0 de acordo com a taxa de compressão – a menor taxa tem a nota 7,0;
+
+4.2 No caso de implementação de técnica com perdas, a qualidade da imagem compactada contará como desempate, isto é, para taxas de compressão iguais, o trabalho vencedor será aquele que menos tiver degradado a imagem – Imagens muito degradadas (votação da turma) poderão ser consideradas não funcionais e, portanto, ter nota abaixo de 7,0;
+
+4.3 Taxas de compressão diferentes, porém próximas, também podem ter a ordem de classificação invertida, isto é, entre dois trabalhos, se a imagem de maior taxa de compressão também tiver uma degradação visivelmente alta, ela pode ser considerada pior que uma de taxa mais baixa;
+
+4.4 A avaliação da qualidade da imagem será feita por votação pela turma;
+
+4.5 Como benchmark para avaliação da taxa de compressão, será utilizada a seguinte imagem: http://www.lia.ufc.br/~yuri/20192/pdi/benchmark.bmp
