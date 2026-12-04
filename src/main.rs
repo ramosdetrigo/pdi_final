@@ -1,5 +1,7 @@
 #![allow(clippy::too_many_arguments)]
 use raylib::prelude::*;
+
+use crate::press::data;
 mod press;
 
 fn main() {
@@ -38,6 +40,14 @@ fn main() {
             guard.rl_scalef(scale, scale, 1.0);
             guard.draw_texture(texture.as_ref().unwrap(), 0, 0, Color::WHITE);
             drop(guard);
+
+            // Calculate probabilities
+            if d.gui_button(Rectangle::new(20.0, 70.0, 40.0, 40.0), "#123#") {
+                let mut img2 = img.clone();
+                img2.color_grayscale();
+                img2.set_format(PixelFormat::PIXELFORMAT_UNCOMPRESSED_GRAYSCALE);
+                press::huff::huffcode(data(&img2)).print();
+            }
 
             // Remove image button
             if d.gui_button(Rectangle::new(20.0, 20.0, 40.0, 40.0), "#113#") {

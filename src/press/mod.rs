@@ -2,6 +2,8 @@
 use std::slice;
 use raylib::prelude::*;
 
+pub mod huff;
+
 pub fn data(img: &Image) -> &[u8] {
     unsafe {
         slice::from_raw_parts(
