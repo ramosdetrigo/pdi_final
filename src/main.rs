@@ -43,13 +43,10 @@ fn main() {
             guard.draw_texture(texture.as_ref().unwrap(), 0, 0, Color::WHITE);
             drop(guard);
 
-            if d.gui_button(Rectangle::new(20.0, 70.0, 40.0, 40.0), "#123#") {
+            // Save compressed button
+            if d.gui_button(Rectangle::new(20.0, 70.0, 40.0, 40.0), "#2#") {
                 let compressed_img = CompressedImage::from_image(&img);
                 compressed_img.save("benchmark.jp").unwrap();
-                image = Some(compressed_img.decode());
-                texture = d
-                    .load_texture_from_image(&thread, image.as_ref().unwrap())
-                    .ok();
             }
 
             // Remove image button
