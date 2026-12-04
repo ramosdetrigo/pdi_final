@@ -1,5 +1,7 @@
 #![allow(clippy::too_many_arguments)]
 
+use std::time;
+
 use raylib::prelude::*;
 
 mod press;
@@ -45,8 +47,13 @@ fn main() {
 
             // Save compressed button
             if d.gui_button(Rectangle::new(20.0, 70.0, 40.0, 40.0), "#2#") {
+                let timer = time::Instant::now();
                 let compressed_img = CompressedImage::from_image(&img);
+                println!("{}ms to compress", timer.elapsed().as_micros() as f32 / 1000.);
+
+                let timer = time::Instant::now();
                 compressed_img.save("benchmark.jp").unwrap();
+                println!("{}ms to save", timer.elapsed().as_micros() as f32 / 1000.);
             }
 
             // Remove image button
