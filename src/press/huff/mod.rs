@@ -8,7 +8,7 @@ use node::*;
 
 pub struct HuffTable {
     /// indexed by byte value: (code, bit length); None = symbol never occurred
-    pub codes: [Option<(u64, u8)>; 256],
+    pub codes: [Option<(u128, u8)>; 256],
 }
 
 impl HuffTable {
@@ -21,7 +21,7 @@ impl HuffTable {
 
         let rootptr = root.ptr();
         let mut codes = [None; 256];
-        let mut stack = vec![(rootptr, 0u64, 0u8)];
+        let mut stack = vec![(rootptr, 0u128, 0u8)];
 
         while let Some((ptr, code, len)) = stack.pop() {
             let node = unsafe { ptr.as_ref() };
@@ -101,7 +101,7 @@ impl HuffTable {
         }
 
         // Build reverse lookup: (code, bit_len) -> symbol
-        let mut lookup: HashMap<(u64, u8), u8> = HashMap::new();
+        let mut lookup: HashMap<(u128, u8), u8> = HashMap::new();
         for (sym, entry) in self.codes.iter().enumerate() {
             if let Some((code, len)) = entry {
                 lookup.insert((*code, *len), sym as u8);
@@ -118,14 +118,14 @@ impl HuffTable {
         };
 
         let mut output = Vec::new();
-        let mut code: u64 = 0;
+        let mut code: u128 = 0;
         let mut code_len: u8 = 0;
 
         for i in 0..total_bits {
             let byte = encoded[i / 8];
             let bit = (byte >> (7 - (i % 8))) & 1;
 
-            code = (code << 1) | (bit as u64);
+            code = (code << 1) | (bit as u128);
             code_len += 1;
 
             if let Some(&sym) = lookup.get(&(code, code_len)) {
@@ -138,43 +138,40 @@ impl HuffTable {
         assert_eq!(code_len, 0, "bitstream ended mid-code");
         output
     }
-}
 
-pub fn huffcode(data: &[u8]) -> HuffTable {
-    assert!(
-        data.len() > 0,
-        "Invalid image data. Data size should be greater than 0."
-    );
+    pub fn from_data(data: &[u8]) -> Self {
+        assert!(
+            data.len() > 0,
+            "Invalid image data. Data size should be greater than 0."
+        );
 
-    let mut pqueue: BinaryHeap<Reverse<(Key, PNodePtr<u8>)>> = calc_counts(data)
-        .into_iter()
-        .enumerate()
-        .filter(|(_, count)| *count > 0)
-        .map(|(v, count)| Reverse((Key::new(count, 0, v as u8), PNode::new(v as u8).ptr())))
-        .collect();
+        let mut pqueue: BinaryHeap<Reverse<(Key, PNodePtr<u8>)>> = calc_counts(data)
+            .into_iter()
+            .enumerate()
+            .filter(|(_, count)| *count > 0)
+            .map(|(v, count)| Reverse((Key::new(count, 0, v as u8), PNode::new(v as u8).ptr())))
+            .collect();
 
-    while pqueue.len() > 1 {
-        let Reverse((k1, p1)) = pqueue.pop().unwrap();
-        let Reverse((k2, p2)) = pqueue.pop().unwrap();
+        while pqueue.len() > 1 {
+            let Reverse((k1, p1)) = pqueue.pop().unwrap();
+            let Reverse((k2, p2)) = pqueue.pop().unwrap();
 
-        let new_k = Key::new(k1.weight + k2.weight, k1.height.max(k2.height) + 1, 255);
-        let mut new_p = PNode::new(0u8);
-        new_p.left = Some(p1);
-        new_p.right = Some(p2);
+            let new_k = Key::new(k1.weight + k2.weight, k1.height.max(k2.height) + 1, 255);
+            let mut new_p = PNode::new(0u8);
+            new_p.left = Some(p1);
+            new_p.right = Some(p2);
 
-        pqueue.push(Reverse((new_k, new_p.ptr())));
+            pqueue.push(Reverse((new_k, new_p.ptr())));
+        }
+
+        let Reverse((_, root)) = pqueue.pop().unwrap();
+        let root = *unsafe { Box::from_raw(root.as_ptr()) };
+        Self::new(root)
     }
-
-    let Reverse((_, root)) = pqueue.pop().unwrap();
-    let root = *unsafe { Box::from_raw(root.as_ptr()) };
-
-    HuffTable::new(root)
 }
 
 pub fn calc_counts(data: &[u8]) -> [u64; 256] {
-    // value|count table
-    let mut probs: [u64; 256] = [0; 256];
-    data.iter().for_each(|p| probs[*p as usize] += 1); // first gets count for each value
-
-    probs
+    let mut counts: [u64; 256] = [0; 256];
+    data.iter().for_each(|p| counts[*p as usize] += 1);
+    counts
 }
