@@ -1,8 +1,8 @@
-#![allow(dead_code)]
-use std::slice;
 use raylib::prelude::*;
+use std::slice;
 
 pub mod huff;
+pub mod codec;
 
 pub fn data(img: &Image) -> &[u8] {
     unsafe {
@@ -29,5 +29,24 @@ pub fn data_size(img: &Image) -> usize {
         _ => {
             panic!("formato errado fudeu")
         }
+    }
+}
+
+pub fn delta_encode(channel: &mut [u8]) {
+    let mut prev = 0;
+    let mut tmp;
+    for x in channel {
+        tmp = prev;
+        prev = *x;
+        *x = x.wrapping_sub(tmp);
+    }
+}
+
+pub fn delta_decode(data: &mut [u8]) {
+    let mut prev = 0u8;
+
+    for x in data {
+        *x = x.wrapping_add(prev);
+        prev = *x;
     }
 }

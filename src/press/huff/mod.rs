@@ -6,12 +6,88 @@ use std::{
 pub mod node;
 use node::*;
 
+const TABLE_GROUP_SIZE: usize = 18; // u128 + u8 + u8
+pub struct InverseHuffTable {
+    /// indexed by byte value: (code, bit length); None = symbol never occurred
+    pub codes: HashMap<(u128, u8), u8>,
+}
+
+impl InverseHuffTable {
+    #[must_use]
+    pub fn decode(&self, encoded: &[u8], remainder: u8) -> Vec<u8> {
+        if encoded.is_empty() {
+            return Vec::new();
+        }
+
+        // Total number of *valid* bits in the stream.
+        // If remainder == 8, the last byte was full (no partial byte was pushed).
+        // Otherwise the last byte contains 8 - remainder valid bits.
+        let total_bits: usize = if remainder == 8 {
+            encoded.len() * 8
+        } else {
+            (encoded.len() - 1) * 8 + (8 - remainder) as usize
+        };
+
+        let mut output = Vec::new();
+        let mut code: u128 = 0;
+        let mut code_len: u8 = 0;
+
+        for i in 0..total_bits {
+            let byte = encoded[i / 8];
+            let bit = (byte >> (7 - (i % 8))) & 1;
+
+            code = (code << 1) | (bit as u128);
+            code_len += 1;
+
+            if let Some(&sym) = self.codes.get(&(code, code_len)) {
+                output.push(sym);
+                code = 0;
+                code_len = 0;
+            }
+        }
+
+        assert_eq!(code_len, 0, "bitstream ended mid-code");
+        output
+    }
+
+    #[must_use]
+    pub fn serialize(&self) -> Vec<u8> {
+        let mut result = Vec::new();
+
+        for (&(code, bit_len), &symbol) in &self.codes {
+            result.extend_from_slice(&code.to_be_bytes());
+            result.push(bit_len);
+            result.push(symbol);
+        }
+
+        result
+    }
+
+    pub fn deserialize(data: &[u8]) -> Self {
+        assert_eq!(data.len() % TABLE_GROUP_SIZE, 0, "corrupted ihuff table");
+
+        let mut codes = HashMap::new();
+
+        for chunk in data.chunks_exact(TABLE_GROUP_SIZE) {
+            let code = u128::from_be_bytes(chunk[0..16].try_into().unwrap());
+
+            let bit_len = chunk[16];
+            let symbol = chunk[17];
+
+            codes.insert((code, bit_len), symbol);
+        }
+
+        Self { codes }
+    }
+}
+
 pub struct HuffTable {
     /// indexed by byte value: (code, bit length); None = symbol never occurred
     pub codes: [Option<(u128, u8)>; 256],
 }
 
 impl HuffTable {
+    #[must_use]
     pub fn new(root: PNode<u8>) -> Self {
         if root.is_leaf() {
             let mut codes = [None; 256];
@@ -41,6 +117,7 @@ impl HuffTable {
         Self { codes }
     }
 
+    #[allow(dead_code)]
     pub fn print(&self) {
         self.codes
             .into_iter()
@@ -53,6 +130,7 @@ impl HuffTable {
             });
     }
 
+    #[must_use]
     pub fn encode(&self, og_data: &[u8]) -> (Vec<u8>, u8) {
         let mut output: Vec<u8> = Vec::new();
 
@@ -95,50 +173,18 @@ impl HuffTable {
         (output, remainder)
     }
 
-    pub fn decode(&self, encoded: &[u8], remainder: u8) -> Vec<u8> {
-        if encoded.is_empty() {
-            return Vec::new();
-        }
-
-        // Build reverse lookup: (code, bit_len) -> symbol
-        let mut lookup: HashMap<(u128, u8), u8> = HashMap::new();
+    #[must_use]
+    pub fn inverse(&self) -> InverseHuffTable {
+        let mut codes: HashMap<(u128, u8), u8> = HashMap::new();
         for (sym, entry) in self.codes.iter().enumerate() {
             if let Some((code, len)) = entry {
-                lookup.insert((*code, *len), sym as u8);
+                codes.insert((*code, *len), sym as u8);
             }
         }
-
-        // Total number of *valid* bits in the stream.
-        // If remainder == 8, the last byte was full (no partial byte was pushed).
-        // Otherwise the last byte contains 8 - remainder valid bits.
-        let total_bits: usize = if remainder == 8 {
-            encoded.len() * 8
-        } else {
-            (encoded.len() - 1) * 8 + (8 - remainder) as usize
-        };
-
-        let mut output = Vec::new();
-        let mut code: u128 = 0;
-        let mut code_len: u8 = 0;
-
-        for i in 0..total_bits {
-            let byte = encoded[i / 8];
-            let bit = (byte >> (7 - (i % 8))) & 1;
-
-            code = (code << 1) | (bit as u128);
-            code_len += 1;
-
-            if let Some(&sym) = lookup.get(&(code, code_len)) {
-                output.push(sym);
-                code = 0;
-                code_len = 0;
-            }
-        }
-
-        assert_eq!(code_len, 0, "bitstream ended mid-code");
-        output
+        InverseHuffTable { codes }
     }
 
+    #[must_use]
     pub fn from_data(data: &[u8]) -> Self {
         assert!(
             data.len() > 0,
@@ -170,6 +216,7 @@ impl HuffTable {
     }
 }
 
+#[must_use]
 pub fn calc_counts(data: &[u8]) -> [u64; 256] {
     let mut counts: [u64; 256] = [0; 256];
     data.iter().for_each(|p| counts[*p as usize] += 1);
