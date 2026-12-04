@@ -1,4 +1,6 @@
 #![allow(clippy::too_many_arguments)]
+use std::{fs::File, io::Write};
+
 use raylib::prelude::*;
 
 use crate::press::data;
@@ -46,7 +48,13 @@ fn main() {
                 let mut img2 = img.clone();
                 img2.color_grayscale();
                 img2.set_format(PixelFormat::PIXELFORMAT_UNCOMPRESSED_GRAYSCALE);
-                press::huff::huffcode(data(&img2)).print();
+
+                let img2_data = data(&img2);
+                let huff_table = press::huff::huffcode(img2_data);
+                let encoded_data = huff_table.encode(img2_data).0;
+
+                let mut f = File::create("compressed.jp").unwrap();
+                f.write_all(&encoded_data).unwrap();
             }
 
             // Remove image button

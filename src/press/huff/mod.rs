@@ -1,4 +1,7 @@
-use std::{cmp::Reverse, collections::BinaryHeap};
+use std::{
+    cmp::Reverse,
+    collections::{BinaryHeap, HashMap},
+};
 
 pub mod node;
 use node::*;
@@ -90,6 +93,50 @@ impl HuffTable {
         }
 
         (output, remainder)
+    }
+
+    pub fn decode(&self, encoded: &[u8], remainder: u8) -> Vec<u8> {
+        if encoded.is_empty() {
+            return Vec::new();
+        }
+
+        // Build reverse lookup: (code, bit_len) -> symbol
+        let mut lookup: HashMap<(u64, u8), u8> = HashMap::new();
+        for (sym, entry) in self.codes.iter().enumerate() {
+            if let Some((code, len)) = entry {
+                lookup.insert((*code, *len), sym as u8);
+            }
+        }
+
+        // Total number of *valid* bits in the stream.
+        // If remainder == 8, the last byte was full (no partial byte was pushed).
+        // Otherwise the last byte contains 8 - remainder valid bits.
+        let total_bits: usize = if remainder == 8 {
+            encoded.len() * 8
+        } else {
+            (encoded.len() - 1) * 8 + (8 - remainder) as usize
+        };
+
+        let mut output = Vec::new();
+        let mut code: u64 = 0;
+        let mut code_len: u8 = 0;
+
+        for i in 0..total_bits {
+            let byte = encoded[i / 8];
+            let bit = (byte >> (7 - (i % 8))) & 1;
+
+            code = (code << 1) | (bit as u64);
+            code_len += 1;
+
+            if let Some(&sym) = lookup.get(&(code, code_len)) {
+                output.push(sym);
+                code = 0;
+                code_len = 0;
+            }
+        }
+
+        assert_eq!(code_len, 0, "bitstream ended mid-code");
+        output
     }
 }
 
