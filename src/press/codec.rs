@@ -30,13 +30,14 @@ pub struct CompressedImage {
 }
 
 impl CompressedImage {
+    #[must_use]
     pub fn encode(image: &Image) -> Self {
         assert!(
             image.format() == PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8,
             "invalid image format"
         );
 
-        let img_channels = data(image).chunks(3);
+        let img_channels = data(image).chunks_exact(3);
         let mut img2_r: Vec<u8> = vec![];
         let mut img2_g: Vec<u8> = vec![];
         let mut img2_b: Vec<u8> = vec![];
@@ -85,6 +86,7 @@ impl CompressedImage {
         }
     }
 
+    #[must_use]
     pub fn decode(&self) -> Image {
         let mut out = Image::gen_image_color(self.width as i32, self.height as i32, Color::WHITE);
         out.set_format(PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8);

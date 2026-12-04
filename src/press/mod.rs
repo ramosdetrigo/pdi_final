@@ -4,6 +4,7 @@ use std::slice;
 pub mod huff;
 pub mod codec;
 
+#[must_use]
 pub fn data(img: &Image) -> &[u8] {
     unsafe {
         slice::from_raw_parts(
@@ -13,6 +14,7 @@ pub fn data(img: &Image) -> &[u8] {
     }
 }
 
+#[must_use]
 pub fn data_mut(img: &mut Image) -> &mut [u8] {
     unsafe {
         slice::from_raw_parts_mut(
@@ -22,6 +24,7 @@ pub fn data_mut(img: &mut Image) -> &mut [u8] {
     }
 }
 
+#[must_use]
 pub fn data_size(img: &Image) -> usize {
     match img.format() {
         PixelFormat::PIXELFORMAT_UNCOMPRESSED_GRAYSCALE => 1,

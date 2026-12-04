@@ -14,7 +14,7 @@ pub struct Key {
 impl Key {
     #[inline]
     pub fn new(weight: u64, height: u32, symbol: u8) -> Self {
-        Self { weight, height, symbol: symbol as u8 }
+        Self { weight, height, symbol }
     }
 }
 

@@ -1,6 +1,7 @@
+#![allow(clippy::chunks_exact_to_as_chunks)]
 #![allow(clippy::too_many_arguments)]
 
-use std::time;
+use std::{env, time};
 
 use raylib::prelude::*;
 
@@ -46,14 +47,24 @@ fn main() {
             drop(guard);
 
             // Save compressed button
-            if d.gui_button(Rectangle::new(20.0, 70.0, 40.0, 40.0), "#2#") {
+            if d.gui_button(Rectangle::new(20.0, 70.0, 40.0, 40.0), "#2#")
+                && let Some(file_path) = rfd::FileDialog::new()
+                    .set_directory(env::current_dir().unwrap())
+                    .save_file()
+            {
                 let timer = time::Instant::now();
-                let compressed_img = CompressedImage::encode(&img);
-                println!("{}ms to compress", timer.elapsed().as_micros() as f32 / 1000.);
+                let compressed_img = CompressedImage::encode(img);
+                println!("{}ms to compress", timer.elapsed().as_micros() as f32 / 1e3);
+
+                let path = if file_path.is_empty() {
+                    "benchmark.jp"
+                } else {
+                    &file_path.to_string_lossy()
+                };
 
                 let timer = time::Instant::now();
-                compressed_img.save("benchmark.jp").unwrap();
-                println!("{}ms to save", timer.elapsed().as_micros() as f32 / 1000.);
+                compressed_img.save(path).unwrap();
+                println!("{}ms to save", timer.elapsed().as_micros() as f32 / 1e3);
             }
 
             // Remove image button
@@ -65,6 +76,7 @@ fn main() {
             // Select image button
             if d.gui_button(Rectangle::new(20.0, 20.0, 40.0, 40.0), "#03#")
                 && let Some(file_path) = rfd::FileDialog::new()
+                    .set_directory(env::current_dir().unwrap())
                     .add_filter("Image", &["bmp", "jp"])
                     .pick_file()
             {

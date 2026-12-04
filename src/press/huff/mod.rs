@@ -153,7 +153,7 @@ impl HuffTable {
                     buffer |= block as u8;
                     code_len -= remainder;
                     remainder = 0;
-                    code = code & ((1 << step) - 1) // reduce code to what's left
+                    code &= (1 << step) - 1 // reduce code to what's left
                 }
 
                 // Flush buffer if remainder = 0
@@ -187,7 +187,7 @@ impl HuffTable {
     #[must_use]
     pub fn from_data(data: &[u8]) -> Self {
         assert!(
-            data.len() > 0,
+            !data.is_empty(),
             "Invalid image data. Data size should be greater than 0."
         );
 
