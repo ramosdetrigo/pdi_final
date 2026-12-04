@@ -48,7 +48,7 @@ fn main() {
             // Save compressed button
             if d.gui_button(Rectangle::new(20.0, 70.0, 40.0, 40.0), "#2#") {
                 let timer = time::Instant::now();
-                let compressed_img = CompressedImage::from_image(&img);
+                let compressed_img = CompressedImage::encode(&img);
                 println!("{}ms to compress", timer.elapsed().as_micros() as f32 / 1000.);
 
                 let timer = time::Instant::now();

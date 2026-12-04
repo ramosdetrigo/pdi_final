@@ -30,7 +30,7 @@ pub struct CompressedImage {
 }
 
 impl CompressedImage {
-    pub fn from_image(image: &Image) -> Self {
+    pub fn encode(image: &Image) -> Self {
         assert!(
             image.format() == PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8,
             "invalid image format"
@@ -78,6 +78,84 @@ impl CompressedImage {
             remainder_g: g.2,
             remainder_b: b.2,
         }
+    }
+
+    pub fn decode(&self) -> Image {
+        let mut out = Image::gen_image_color(self.width as i32, self.height as i32, Color::WHITE);
+        out.set_format(PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8);
+
+        let decoded: Vec<Vec<u8>> = [
+            (&self.ihuff_r, &self.data_r, self.remainder_r),
+            (&self.ihuff_g, &self.data_g, self.remainder_g),
+            (&self.ihuff_b, &self.data_b, self.remainder_b),
+        ]
+        .par_iter()
+        .map(|(ihuff, data, remainder)| {
+            let mut decoded = ihuff.decode(data, *remainder);
+            delta_decode(&mut decoded);
+            decoded
+        })
+        .collect();
+
+        data_mut(&mut out)
+            .par_chunks_mut(3)
+            .enumerate()
+            .for_each(|(i, pixel)| {
+                pixel[0] = decoded[0][i];
+                pixel[1] = decoded[1][i];
+                pixel[2] = decoded[2][i];
+            });
+
+        out
+    }
+
+    // HEADER:
+    // 1: image width                                (u16)
+    // 2: image height                               (u16)
+    // 3-5: inverse huffman tables sizes for r,g,b   (u32)
+    // 6-8: data sizes for r,g,b                     (u32)
+    // 9-11: remainder sizes for r,g,b data           (u8)
+    // ----------------------------------------------------
+    // BODY:
+    // 12-14: inverse huffman tables for r,g,b     (&[u8])
+    // 15-17: data for r,g,b                       (&[u8])
+    pub fn save(&self, filename: &str) -> Result<()> {
+        let ihuff_r = self.ihuff_r.serialize();
+        let ihuff_g = self.ihuff_g.serialize();
+        let ihuff_b = self.ihuff_b.serialize();
+
+        let ihuff_r_size = ihuff_r.len() as u32;
+        let ihuff_g_size = ihuff_g.len() as u32;
+        let ihuff_b_size = ihuff_b.len() as u32;
+
+        let data_r_size = self.data_r.len() as u32;
+        let data_g_size = self.data_g.len() as u32;
+        let data_b_size = self.data_b.len() as u32;
+
+        let mut f = File::create(filename).unwrap();
+
+        f.write_all(&self.width.to_be_bytes())?;
+        f.write_all(&self.height.to_be_bytes())?;
+
+        f.write_all(&ihuff_r_size.to_be_bytes())?;
+        f.write_all(&ihuff_g_size.to_be_bytes())?;
+        f.write_all(&ihuff_b_size.to_be_bytes())?;
+
+        f.write_all(&data_r_size.to_be_bytes())?;
+        f.write_all(&data_g_size.to_be_bytes())?;
+        f.write_all(&data_b_size.to_be_bytes())?;
+
+        f.write_all(&[self.remainder_r, self.remainder_g, self.remainder_b])?;
+
+        f.write_all(&ihuff_r)?;
+        f.write_all(&ihuff_g)?;
+        f.write_all(&ihuff_b)?;
+
+        f.write_all(&self.data_r)?;
+        f.write_all(&self.data_g)?;
+        f.write_all(&self.data_b)?;
+
+        Ok(())
     }
 
     pub fn load_from_file(filename: &str) -> Result<Self> {
@@ -147,83 +225,5 @@ impl CompressedImage {
             remainder_g: remainders[1],
             remainder_b: remainders[2],
         })
-    }
-
-    // HEADER:
-    // 1: image width                                (u16)
-    // 2: image height                               (u16)
-    // 3-5: inverse huffman tables sizes for r,g,b   (u32)
-    // 6-8: data sizes for r,g,b                     (u32)
-    // 9-11: remainder sizes for r,g,b data           (u8)
-    // ----------------------------------------------------
-    // BODY:
-    // 12-14: inverse huffman tables for r,g,b     (&[u8])
-    // 15-17: data for r,g,b                       (&[u8])
-    pub fn save(&self, filename: &str) -> Result<()> {
-        let ihuff_r = self.ihuff_r.serialize();
-        let ihuff_g = self.ihuff_g.serialize();
-        let ihuff_b = self.ihuff_b.serialize();
-
-        let ihuff_r_size = ihuff_r.len() as u32;
-        let ihuff_g_size = ihuff_g.len() as u32;
-        let ihuff_b_size = ihuff_b.len() as u32;
-
-        let data_r_size = self.data_r.len() as u32;
-        let data_g_size = self.data_g.len() as u32;
-        let data_b_size = self.data_b.len() as u32;
-
-        let mut f = File::create(filename).unwrap();
-
-        f.write_all(&self.width.to_be_bytes())?;
-        f.write_all(&self.height.to_be_bytes())?;
-
-        f.write_all(&ihuff_r_size.to_be_bytes())?;
-        f.write_all(&ihuff_g_size.to_be_bytes())?;
-        f.write_all(&ihuff_b_size.to_be_bytes())?;
-
-        f.write_all(&data_r_size.to_be_bytes())?;
-        f.write_all(&data_g_size.to_be_bytes())?;
-        f.write_all(&data_b_size.to_be_bytes())?;
-
-        f.write_all(&[self.remainder_r, self.remainder_g, self.remainder_b])?;
-
-        f.write_all(&ihuff_r)?;
-        f.write_all(&ihuff_g)?;
-        f.write_all(&ihuff_b)?;
-
-        f.write_all(&self.data_r)?;
-        f.write_all(&self.data_g)?;
-        f.write_all(&self.data_b)?;
-
-        Ok(())
-    }
-
-    pub fn decode(&self) -> Image {
-        let mut out = Image::gen_image_color(self.width as i32, self.height as i32, Color::WHITE);
-        out.set_format(PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8);
-
-        let decoded: Vec<Vec<u8>> = [
-            (&self.ihuff_r, &self.data_r, self.remainder_r),
-            (&self.ihuff_g, &self.data_g, self.remainder_g),
-            (&self.ihuff_b, &self.data_b, self.remainder_b),
-        ]
-        .par_iter()
-        .map(|(ihuff, data, remainder)| {
-            let mut decoded = ihuff.decode(data, *remainder);
-            delta_decode(&mut decoded);
-            decoded
-        })
-        .collect();
-
-        data_mut(&mut out)
-            .par_chunks_mut(3)
-            .enumerate()
-            .for_each(|(i, pixel)| {
-                pixel[0] = decoded[0][i];
-                pixel[1] = decoded[1][i];
-                pixel[2] = decoded[2][i];
-            });
-
-        out
     }
 }
