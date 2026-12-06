@@ -1,15 +1,14 @@
+#![allow(dead_code)]
 use std::collections::HashMap;
 
-pub struct LZW(Vec<u16>);
+pub struct Lzw(pub Vec<u16>);
 
-impl LZW {
+impl Lzw {
     pub fn encode(og_data: &[u8]) -> Self {
         let mut dict: HashMap<Vec<u8>, u16> = (0u16..=255).map(|i| (vec![i as u8], i)).collect();
         let mut next_code: u16 = 256;
         let mut output = Vec::new();
         let mut crs = Vec::new(); // Currently recognized sequence
-        println!("len_init: {}", dict.len());
-        println!("log2_init: {}", (dict.len() as f32).log2());
 
         for value in og_data {
             let mut new_crs = crs.clone();
@@ -18,7 +17,7 @@ impl LZW {
                 crs = new_crs;
             } else {
                 output.push(*dict.get(&crs).unwrap());
-                if next_code < u16::MAX {
+                if next_code < 2u16.pow(12) {
                     dict.insert(new_crs, next_code);
                     next_code += 1;
                 }
@@ -29,8 +28,6 @@ impl LZW {
             output.push(*dict.get(&crs).unwrap());
         }
 
-        println!("len_final: {}", dict.len());
-        println!("log2_final: {}", (dict.len() as f32).log2());
         Self(output)
     }
 

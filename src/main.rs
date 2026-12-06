@@ -7,7 +7,7 @@ use raylib::prelude::*;
 
 mod press;
 
-use crate::press::{codec::CompressedImage, data, lzw::LZW};
+use crate::press::codec::CompressedImage;
 
 fn main() {
     let (mut rl, thread) = raylib::init()
@@ -22,7 +22,27 @@ fn main() {
         .as_mut()
         .unwrap()
         .set_format(PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8);
-    LZW::encode(data(image.as_ref().unwrap()));
+
+    //     let data_red: Vec<u8> = data(image.as_ref().unwrap())
+    //         .chunks_exact(3)
+    //         .map(|chunk| chunk[0])
+    //         .collect();
+    //     let lzw_u8 = unsafe {
+    //         let lzw = Lzw::encode(&data_red);
+    //         let (ptr, length, capacity) = lzw.0.into_raw_parts();
+    //         Vec::from_raw_parts(ptr as *mut u8, length * 2, capacity * 2)
+    //     };
+    //     let huff = huff::HuffTable::from_data(&lzw_u8);
+    //
+    //     println!("OG SIZE (bytes): {}", data_red.len());
+    //     println!("LZW SIZE (bytes): {}", lzw_u8.len());
+    //     println!("HUFF SIZE (bytes): {}", huff.encode(&lzw_u8).0.len());
+
+    // let new_data = Lzw::decode(&lzw).unwrap();
+    // let imgdata = data_mut(image.as_mut().unwrap());
+    // for (i, p) in new_data.iter().enumerate() {
+    //     imgdata[i * 3] = *p;
+    // }
 
     let mut texture: Option<Texture2D> = rl
         .load_texture_from_image(&thread, image.as_ref().unwrap())

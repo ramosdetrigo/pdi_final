@@ -42,15 +42,15 @@ impl CompressedImage {
         let mut img2_g: Vec<u8> = vec![];
         let mut img2_b: Vec<u8> = vec![];
 
-        // const LSB_MASK: u8 = 0b11111100;
+        const LSB_MASK: u8 = 0b11111100;
         for pixel in img_channels {
             // Removes the least 2 significant bits of each pixel channel
-            // img2_r.push(pixel[0] & LSB_MASK);
-            // img2_g.push(pixel[1] & LSB_MASK);
-            // img2_b.push(pixel[2] & LSB_MASK);
-            img2_r.push(pixel[0]);
-            img2_g.push(pixel[1]);
-            img2_b.push(pixel[2]);
+            img2_r.push(pixel[0] & LSB_MASK);
+            img2_g.push(pixel[1] & LSB_MASK);
+            img2_b.push(pixel[2] & LSB_MASK);
+            // img2_r.push(pixel[0]);
+            // img2_g.push(pixel[1]);
+            // img2_b.push(pixel[2]);
         }
 
         let mut encoded_data: Vec<(InverseHuffTable, Vec<u8>, u8)> =
@@ -60,6 +60,7 @@ impl CompressedImage {
                     delta_encode(channel_data);
                     let huff_table = HuffTable::from_data(channel_data);
                     let (data, remainder) = huff_table.encode(channel_data);
+
                     (huff_table.inverse(), data, remainder)
                 })
                 .collect();
