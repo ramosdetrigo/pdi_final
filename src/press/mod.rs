@@ -1,8 +1,9 @@
 use raylib::prelude::*;
 use std::slice;
 
-pub mod huff;
 pub mod codec;
+pub mod huff;
+pub mod lzw;
 
 #[must_use]
 pub fn data(img: &Image) -> &[u8] {
