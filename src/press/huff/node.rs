@@ -1,5 +1,6 @@
+use std::alloc::{Layout, dealloc};
 use std::cmp::Ordering;
-use std::ptr::NonNull;
+use std::ptr::{self, NonNull};
 
 pub type PNodePtr<T> = NonNull<PNode<T>>;
 pub type Link<T> = Option<PNodePtr<T>>;
@@ -14,7 +15,11 @@ pub struct Key {
 impl Key {
     #[inline]
     pub fn new(weight: u64, height: u32, symbol: u8) -> Self {
-        Self { weight, height, symbol }
+        Self {
+            weight,
+            height,
+            symbol,
+        }
     }
 }
 
@@ -47,7 +52,11 @@ impl<T> PNode<T> {
     where
         T: Into<u32> + Copy,
     {
-        Self { value, left: None, right: None }
+        Self {
+            value,
+            left: None,
+            right: None,
+        }
     }
 
     #[inline]
@@ -61,15 +70,31 @@ impl<T> PNode<T> {
     }
 }
 
-// Ordering lives on Key now, not on PNode — PNode is payload + links.
-// (Your Drop impl stays exactly as it was.)
 impl<T> Drop for PNode<T> {
     fn drop(&mut self) {
-        if let Some(l) = self.left.take() {
-            unsafe { drop(Box::from_raw(l.as_ptr())) };
+        let mut pending = Vec::new();
+
+        if let Some(left) = self.left.take() {
+            pending.push(left);
         }
-        if let Some(r) = self.right.take() {
-            unsafe { drop(Box::from_raw(r.as_ptr())) };
+        if let Some(right) = self.right.take() {
+            pending.push(right);
+        }
+
+        while let Some(node) = pending.pop() {
+            let raw = node.as_ptr();
+
+            unsafe {
+                if let Some(left) = (*raw).left.take() {
+                    pending.push(left);
+                }
+                if let Some(right) = (*raw).right.take() {
+                    pending.push(right);
+                }
+
+                ptr::drop_in_place(ptr::addr_of_mut!((*raw).value));
+                dealloc(raw.cast(), Layout::new::<PNode<T>>());
+            }
         }
     }
 }
