@@ -18,7 +18,7 @@ impl LZW {
         for value in og_data {
             let mut new_crs = crs.clone();
             new_crs.push(*value);
-            if dict.contains_key(&crs) {
+            if dict.contains_key(&new_crs) {
                 crs = new_crs;
             } else {
                 output.push(*dict.get(&crs).unwrap());
