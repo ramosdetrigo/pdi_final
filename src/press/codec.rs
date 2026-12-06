@@ -10,6 +10,7 @@ use rayon::prelude::*;
 use crate::press::{
     data, data_mut, delta_decode, delta_encode,
     huff::{HuffTable, InverseHuffTable},
+    k_means,
 };
 
 pub struct CompressedImage {
@@ -38,19 +39,34 @@ impl CompressedImage {
         );
 
         let img_channels = data(image).chunks_exact(3);
-        let mut img2_r: Vec<u8> = vec![];
-        let mut img2_g: Vec<u8> = vec![];
-        let mut img2_b: Vec<u8> = vec![];
+        let mut img2: Vec<[u8; 3]> = vec![];
 
-        const LSB_MASK: u8 = 0b11111100;
         for pixel in img_channels {
-            // Removes the least 2 significant bits of each pixel channel
-            img2_r.push(pixel[0] & LSB_MASK);
-            img2_g.push(pixel[1] & LSB_MASK);
-            img2_b.push(pixel[2] & LSB_MASK);
-            // img2_r.push(pixel[0]);
-            // img2_g.push(pixel[1]);
-            // img2_b.push(pixel[2]);
+            img2.push([pixel[0], pixel[1], pixel[2]]);
+        }
+
+        let (centroids, labels) = k_means(&img2, 5000, 16);
+
+        let mut img2_r: Vec<u8> = labels
+            .iter()
+            .map(|&i| centroids[i][0].round().clamp(0.0, 255.0) as u8)
+            .collect();
+
+        let mut img2_g: Vec<u8> = labels
+            .iter()
+            .map(|&i| centroids[i][1].round().clamp(0.0, 255.0) as u8)
+            .collect();
+
+        let mut img2_b: Vec<u8> = labels
+            .iter()
+            .map(|&i| centroids[i][2].round().clamp(0.0, 255.0) as u8)
+            .collect();
+
+        const LSB_MASK: u8 = 0b1111_1100;
+        for canal in [&mut img2_r, &mut img2_g, &mut img2_b] {
+            for valor in canal.iter_mut() {
+                *valor &= LSB_MASK;
+            }
         }
 
         let mut encoded_data: Vec<(InverseHuffTable, Vec<u8>, u8)> =
