@@ -1,19 +1,15 @@
-use std::{array, collections::HashMap};
+use std::collections::HashMap;
 
-use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
-
-pub struct LZW();
+pub struct LZW(Vec<u16>);
 
 impl LZW {
-    pub fn new() -> Self {
-        Self()
-    }
-
-    pub fn encode(&mut self, og_data: &[u8]) -> Vec<u16> {
+    pub fn encode(og_data: &[u8]) -> Self {
         let mut dict: HashMap<Vec<u8>, u16> = (0u16..=255).map(|i| (vec![i as u8], i)).collect();
         let mut next_code: u16 = 256;
         let mut output = Vec::new();
         let mut crs = Vec::new(); // Currently recognized sequence
+        println!("len_init: {}", dict.len());
+        println!("log2_init: {}", (dict.len() as f32).log2());
 
         for value in og_data {
             let mut new_crs = crs.clone();
@@ -32,10 +28,14 @@ impl LZW {
         if !crs.is_empty() {
             output.push(*dict.get(&crs).unwrap());
         }
-        output
+
+        println!("len_final: {}", dict.len());
+        println!("log2_final: {}", (dict.len() as f32).log2());
+        Self(output)
     }
 
-    pub fn decode(&mut self, encoded_image: &[u16]) -> Option<Vec<u8>> {
+    pub fn decode(&self) -> Option<Vec<u8>> {
+        let encoded_image = &self.0;
         if encoded_image.is_empty() {
             return Some(Vec::new());
         }

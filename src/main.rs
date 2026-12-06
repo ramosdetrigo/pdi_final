@@ -7,7 +7,7 @@ use raylib::prelude::*;
 
 mod press;
 
-use crate::press::codec::CompressedImage;
+use crate::press::{codec::CompressedImage, data, lzw::LZW};
 
 fn main() {
     let (mut rl, thread) = raylib::init()
@@ -22,6 +22,8 @@ fn main() {
         .as_mut()
         .unwrap()
         .set_format(PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8);
+    LZW::encode(data(image.as_ref().unwrap()));
+
     let mut texture: Option<Texture2D> = rl
         .load_texture_from_image(&thread, image.as_ref().unwrap())
         .ok();
