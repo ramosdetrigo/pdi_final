@@ -1,5 +1,6 @@
+use rand::RngExt;
 use raylib::prelude::*;
-use rayon::iter::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator};
+use rayon::prelude::*;
 use std::slice;
 
 pub mod codec;
@@ -66,24 +67,33 @@ pub fn k_means(data: &[[u8; 3]], iter: usize, k: usize) -> (Vec<[f32; 3]>, Vec<u
         .map(|pixel| [pixel[0] as f32, pixel[1] as f32, pixel[2] as f32])
         .collect();
     let mut centroids: Vec<[f32; 3]> = initialize_centroids(&vet_data, k);
+    let n = vet_data.len();
 
     // Loop de conversão
-    let mut clusters: Vec<usize> = Vec::new();
+    let mut clusters = vec![0usize; n];
+
     for _ in 0..iter {
         // Verificar em qual cluster cada ponto pertence
-        clusters = vet_data
-            .par_iter()
-            .map(|ponto| {
-                centroids
-                    .par_iter()
-                    .enumerate()
-                    .min_by(|(_, a), (_, b)| {
-                        distance_euclidean(ponto, a).total_cmp(&distance_euclidean(ponto, b))
-                    })
-                    .map(|(indice, _)| indice)
-                    .expect("É necessário pelo menos um centróide")
-            })
-            .collect();
+        clusters
+            .par_iter_mut()
+            .enumerate()
+            .for_each(|(i, cluster)| {
+                let ponto = &vet_data[i];
+
+                let mut best_cluster = 0;
+                let mut best_dist = distance_squared(ponto, &centroids[0]);
+
+                #[allow(clippy::needless_range_loop)]
+                for j in 1..k {
+                    let dist = distance_squared(ponto, &centroids[j]);
+                    if dist < best_dist {
+                        best_dist = dist;
+                        best_cluster = j;
+                    }
+                }
+
+                *cluster = best_cluster;
+            });
 
         // Atualizar centróides
 
@@ -116,10 +126,9 @@ pub fn k_means(data: &[[u8; 3]], iter: usize, k: usize) -> (Vec<[f32; 3]>, Vec<u
 
         // Verificar convergência
         let diff: f32 = centroids
-            .clone()
             .par_iter()
             .zip(new_centroides.par_iter())
-            .map(|(old, new)| distance_euclidean(old, new))
+            .map(|(old, new)| distance_squared(old, new))
             .sum();
 
         centroids = new_centroides;
@@ -131,12 +140,6 @@ pub fn k_means(data: &[[u8; 3]], iter: usize, k: usize) -> (Vec<[f32; 3]>, Vec<u
     (centroids, clusters)
 }
 
-fn distance_euclidean(ponto_a: &[f32; 3], ponto_b: &[f32; 3]) -> f32 {
-    (ponto_a[0] - ponto_b[0]).powf(2.0)
-        + (ponto_a[1] - ponto_b[1]).powf(2.0)
-        + (ponto_a[2] - ponto_b[2]).powf(2.0)
-}
-
 fn initialize_centroids(data: &[[f32; 3]], k: usize) -> Vec<[f32; 3]> {
     // Verificações iniciais
     assert!(!data.is_empty(), "data não pode estar vazio");
@@ -146,8 +149,13 @@ fn initialize_centroids(data: &[[f32; 3]], k: usize) -> Vec<[f32; 3]> {
         "k não pode ser maior que o número de pontos"
     );
 
-    // Primeiro centróide
-    let mut centroids = vec![data[rand::random_range(0..data.len())]];
+    let n = data.len();
+    let mut rng = rand::rng();
+    let mut centroids = Vec::with_capacity(k);
+    let mut distancias = vec![0.0_f32; n];
+
+    // Primeiro centróide: aleatório
+    centroids.push(data[rng.random_range(0..data.len())]);
 
     // Criação dos centróides restantes
     while centroids.len() < k {
@@ -155,16 +163,19 @@ fn initialize_centroids(data: &[[f32; 3]], k: usize) -> Vec<[f32; 3]> {
         // dos centróides mais próximos, o que
         // servirá de peso para escolher um ponto
         // como próximo centróide
-        let distancias: Vec<f32> = data
-            .iter()
-            .map(|ponto| {
-                centroids
-                    .par_iter()
-                    .map(|centroide| distance_squared(ponto, centroide))
-                    .min_by(|a, b| a.total_cmp(b))
-                    .expect("É necessário pelo menos um centróide")
-            })
-            .collect();
+        distancias.par_iter_mut().enumerate().for_each(|(i, dist)| {
+            let ponto = &data[i];
+            let mut min_dist = distance_squared(ponto, &centroids[0]);
+
+            for centroid in &centroids {
+                let d = distance_squared(ponto, centroid);
+                if d < min_dist {
+                    min_dist = d;
+                }
+            }
+
+            *dist = min_dist
+        });
 
         let total: f32 = distancias.iter().sum();
         if total <= 0.0 || !total.is_finite() {
@@ -176,7 +187,7 @@ fn initialize_centroids(data: &[[f32; 3]], k: usize) -> Vec<[f32; 3]> {
             continue;
         }
 
-        let limiar = rand::random_range(0.0..total);
+        let limiar = rng.random_range(0.0..total);
         let mut acumulado = 0.0;
 
         let indice = distancias
@@ -193,6 +204,10 @@ fn initialize_centroids(data: &[[f32; 3]], k: usize) -> Vec<[f32; 3]> {
     centroids
 }
 
+#[inline(always)]
 fn distance_squared(a: &[f32; 3], b: &[f32; 3]) -> f32 {
-    (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)
+    let dx = a[0] - b[0];
+    let dy = a[1] - b[1];
+    let dz = a[2] - b[2];
+    dx * dx + dy * dy + dz * dz
 }
