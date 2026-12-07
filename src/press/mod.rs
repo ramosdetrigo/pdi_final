@@ -159,7 +159,7 @@ fn initialize_centroids(data: &[[f32; 3]], k: usize) -> Vec<[f32; 3]> {
             .iter()
             .map(|ponto| {
                 centroids
-                    .iter()
+                    .par_iter()
                     .map(|centroide| distance_squared(ponto, centroide))
                     .min_by(|a, b| a.total_cmp(b))
                     .expect("É necessário pelo menos um centróide")
@@ -169,8 +169,8 @@ fn initialize_centroids(data: &[[f32; 3]], k: usize) -> Vec<[f32; 3]> {
         let total: f32 = distancias.iter().sum();
         if total <= 0.0 || !total.is_finite() {
             let indice = data
-                .iter()
-                .position(|ponto| !centroids.contains(ponto))
+                .par_iter()
+                .position_first(|ponto| !centroids.contains(ponto))
                 .expect("não foi possível escolher outro centroide");
             centroids.push(data[indice]);
             continue;
