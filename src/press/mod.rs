@@ -65,8 +65,7 @@ pub fn k_means(data: &[[u8; 3]], iter: usize, k: usize) -> (Vec<[f32; 3]>, Vec<u
         .iter()
         .map(|pixel| [pixel[0] as f32, pixel[1] as f32, pixel[2] as f32])
         .collect();
-    let r = |i| rand::random_range(0..i) as usize;
-    let mut centroids: Vec<[f32; 3]> = (0..k).map(|_| vet_data[r(vet_data.len())]).collect();
+    let mut centroids: Vec<[f32; 3]> = initialize_centroids(&vet_data, k);
 
     // Loop de conversão
     let mut clusters: Vec<usize> = Vec::new();
@@ -136,4 +135,64 @@ fn distance_euclidean(ponto_a: &[f32; 3], ponto_b: &[f32; 3]) -> f32 {
     (ponto_a[0] - ponto_b[0]).powf(2.0)
         + (ponto_a[1] - ponto_b[1]).powf(2.0)
         + (ponto_a[2] - ponto_b[2]).powf(2.0)
+}
+
+fn initialize_centroids(data: &[[f32; 3]], k: usize) -> Vec<[f32; 3]> {
+    // Verificações iniciais
+    assert!(!data.is_empty(), "data não pode estar vazio");
+    assert!(k > 0, "k deve ser maior que zero");
+    assert!(
+        k <= data.len(),
+        "k não pode ser maior que o número de pontos"
+    );
+
+    // Primeiro centróide
+    let mut centroids = vec![data[rand::random_range(0..data.len())]];
+
+    // Criação dos centróides restantes
+    while centroids.len() < k {
+        // Cálculo das distâncias ao quadrado
+        // dos centróides mais próximos, o que
+        // servirá de peso para escolher um ponto
+        // como próximo centróide
+        let distancias: Vec<f32> = data
+            .iter()
+            .map(|ponto| {
+                centroids
+                    .iter()
+                    .map(|centroide| distance_squared(ponto, centroide))
+                    .min_by(|a, b| a.total_cmp(b))
+                    .expect("É necessário pelo menos um centróide")
+            })
+            .collect();
+
+        let total: f32 = distancias.iter().sum();
+        if total <= 0.0 || !total.is_finite() {
+            let indice = data
+                .iter()
+                .position(|ponto| !centroids.contains(ponto))
+                .expect("não foi possível escolher outro centroide");
+            centroids.push(data[indice]);
+            continue;
+        }
+
+        let limiar = rand::random_range(0.0..total);
+        let mut acumulado = 0.0;
+
+        let indice = distancias
+            .iter()
+            .position(|&peso| {
+                acumulado += peso;
+                acumulado > limiar
+            })
+            .unwrap_or(distancias.len() - 1);
+
+        centroids.push(data[indice]);
+    }
+
+    centroids
+}
+
+fn distance_squared(a: &[f32; 3], b: &[f32; 3]) -> f32 {
+    (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)
 }
