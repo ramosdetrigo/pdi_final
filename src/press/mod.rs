@@ -1,4 +1,4 @@
-use rand::{RngExt, SeedableRng, rngs::StdRng};
+use rand::RngExt;
 use raylib::prelude::*;
 use rayon::prelude::*;
 use std::slice;
@@ -57,16 +57,16 @@ pub fn delta_decode(data: &mut [u8]) {
     }
 }
 
-pub fn k_means(data: &[[u8; 3]], iter: usize, k: usize) -> (Vec<[f32; 3]>, Vec<usize>) {
+pub fn k_means(data: &[[u8; 3]], iter: usize, k: usize) -> (Vec<[f64; 3]>, Vec<usize>) {
     assert!(!data.is_empty(), "data não pode estar vazia");
     assert!(k > 0, "k precisa ser maior que zero");
     assert!(iter > 0, "iter precisa ser maior que zero");
     // Primeira inicialização dos centróides e da informação
-    let vet_data: Vec<[f32; 3]> = data
+    let vet_data: Vec<[f64; 3]> = data
         .iter()
-        .map(|pixel| [pixel[0] as f32, pixel[1] as f32, pixel[2] as f32])
+        .map(|pixel| [pixel[0] as f64, pixel[1] as f64, pixel[2] as f64])
         .collect();
-    let mut centroids: Vec<[f32; 3]> = initialize_centroids(&vet_data, k);
+    let mut centroids: Vec<[f64; 3]> = initialize_centroids(&vet_data, k);
     let n = vet_data.len();
 
     // Loop de conversão
@@ -110,7 +110,7 @@ pub fn k_means(data: &[[u8; 3]], iter: usize, k: usize) -> (Vec<[f32; 3]>, Vec<u
         );
 
         // Calculando novos centroides
-        let new_centroides: Vec<[f32; 3]> = somas
+        let new_centroides: Vec<[f64; 3]> = somas
             .par_iter()
             .zip(count.par_iter())
             .enumerate()
@@ -118,14 +118,14 @@ pub fn k_means(data: &[[u8; 3]], iter: usize, k: usize) -> (Vec<[f32; 3]>, Vec<u
                 if *c == 0 {
                     centroids[i]
                 } else {
-                    let n = *c as f32;
+                    let n = *c as f64;
                     [s[0] / n, s[1] / n, s[2] / n]
                 }
             })
             .collect();
 
         // Verificar convergência
-        let diff: f32 = centroids
+        let diff: f64 = centroids
             .par_iter()
             .zip(new_centroides.par_iter())
             .map(|(old, new)| distance_squared(old, new))
@@ -140,7 +140,7 @@ pub fn k_means(data: &[[u8; 3]], iter: usize, k: usize) -> (Vec<[f32; 3]>, Vec<u
     (centroids, clusters)
 }
 
-fn initialize_centroids(data: &[[f32; 3]], k: usize) -> Vec<[f32; 3]> {
+fn initialize_centroids(data: &[[f64; 3]], k: usize) -> Vec<[f64; 3]> {
     // Verificações iniciais
     assert!(!data.is_empty(), "data não pode estar vazio");
     assert!(k > 0, "k deve ser maior que zero");
@@ -150,9 +150,9 @@ fn initialize_centroids(data: &[[f32; 3]], k: usize) -> Vec<[f32; 3]> {
     );
 
     let n = data.len();
-    let mut rng = StdRng::seed_from_u64(3);
+    let mut rng = rand::rng();
     let mut centroids = Vec::with_capacity(k);
-    let mut distancias = vec![0.0_f32; n];
+    let mut distancias = vec![0.0_f64; n];
 
     // Primeiro centróide: aleatório
     centroids.push(data[rng.random_range(0..data.len())]);
@@ -177,7 +177,7 @@ fn initialize_centroids(data: &[[f32; 3]], k: usize) -> Vec<[f32; 3]> {
             *dist = min_dist
         });
 
-        let total: f32 = distancias.iter().sum();
+        let total: f64 = distancias.iter().sum();
         if total <= 0.0 || !total.is_finite() {
             let indice = data
                 .par_iter()
@@ -205,7 +205,7 @@ fn initialize_centroids(data: &[[f32; 3]], k: usize) -> Vec<[f32; 3]> {
 }
 
 #[inline(always)]
-fn distance_squared(a: &[f32; 3], b: &[f32; 3]) -> f32 {
+fn distance_squared(a: &[f64; 3], b: &[f64; 3]) -> f64 {
     let dx = a[0] - b[0];
     let dy = a[1] - b[1];
     let dz = a[2] - b[2];

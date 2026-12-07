@@ -46,6 +46,13 @@ fn main() {
         .load_texture_from_image(&thread, image.as_ref().unwrap())
         .ok();
 
+    let mut quality = 3f32;
+    let mut kmeans = true;
+    let mut bitmask = true;
+    let mut delta = true;
+
+    rl.gui_set_style(GuiControl::DEFAULT, GuiDefaultProperty::TEXT_SIZE, 24);
+
     while !rl.window_should_close() {
         let (screen_w, screen_h) = (rl.get_screen_width() as f32, rl.get_screen_height() as f32);
 
@@ -66,6 +73,25 @@ fn main() {
             guard.draw_texture(texture.as_ref().unwrap(), 0, 0, Color::WHITE);
             drop(guard);
 
+            d.gui_check_box(Rectangle::new(40., 500., 40., 40.), "delta", &mut delta);
+            d.gui_check_box(Rectangle::new(40., 550., 40., 40.), "bitmask", &mut bitmask);
+            d.gui_check_box(Rectangle::new(40., 600., 40., 40.), "kmeans", &mut kmeans);
+            if kmeans {
+                d.gui_slider(
+                    Rectangle::new(40., 650., 240., 40.),
+                    "min",
+                    "max",
+                    &mut quality,
+                    1.0,
+                    32.0,
+                );
+                d.gui_label(
+                    Rectangle::new(140., 650., 240., 40.),
+                    format!("{}", quality.round() * 8.),
+                );
+            }
+            quality = quality.round();
+
             // Save compressed button
             if d.gui_button(Rectangle::new(20.0, 70.0, 40.0, 40.0), "#2#")
                 && let Some(file_path) = rfd::FileDialog::new()
@@ -73,7 +99,8 @@ fn main() {
                     .save_file()
             {
                 let timer = time::Instant::now();
-                let compressed_img = CompressedImage::encode(img);
+                let compressed_img =
+                    CompressedImage::encode(img, quality as u32 * 8, kmeans, bitmask, delta);
                 println!("{}ms to compress", timer.elapsed().as_micros() as f32 / 1e3);
 
                 let path = if file_path.is_empty() {

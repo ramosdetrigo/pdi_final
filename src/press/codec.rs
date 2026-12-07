@@ -32,7 +32,7 @@ pub struct CompressedImage {
 
 impl CompressedImage {
     #[must_use]
-    pub fn encode(image: &Image) -> Self {
+    pub fn encode(image: &Image, quality: u32, kmeans: bool, bitmask: bool, delta: bool) -> Self {
         assert!(
             image.format() == PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8,
             "invalid image format"
@@ -45,27 +45,44 @@ impl CompressedImage {
             img2.push([pixel[0], pixel[1], pixel[2]]);
         }
 
-        let (centroids, labels) = k_means(&img2, 1000, 24);
+        let (mut img2_r, mut img2_g, mut img2_b): (Vec<u8>, Vec<u8>, Vec<u8>) = if kmeans {
+            let (centroids, labels) = k_means(&img2, 1000, (quality as usize).min(img2.len()));
 
-        let mut img2_r: Vec<u8> = labels
-            .iter()
-            .map(|&i| centroids[i][0].round().clamp(0.0, 255.0) as u8)
-            .collect();
+            let r: Vec<u8> = labels
+                .iter()
+                .map(|&i| centroids[i][0].round().clamp(0.0, 255.0) as u8)
+                .collect();
+            let g: Vec<u8> = labels
+                .iter()
+                .map(|&i| centroids[i][1].round().clamp(0.0, 255.0) as u8)
+                .collect();
+            let b: Vec<u8> = labels
+                .iter()
+                .map(|&i| centroids[i][2].round().clamp(0.0, 255.0) as u8)
+                .collect();
 
-        let mut img2_g: Vec<u8> = labels
-            .iter()
-            .map(|&i| centroids[i][1].round().clamp(0.0, 255.0) as u8)
-            .collect();
+            (r, g, b)
+        } else {
+            let size = img2.len();
+            let (mut r, mut g, mut b) = (
+                Vec::with_capacity(size),
+                Vec::with_capacity(size),
+                Vec::with_capacity(size),
+            );
+            img2.iter().for_each(|pixel| {
+                r.push(pixel[0]);
+                g.push(pixel[1]);
+                b.push(pixel[2]);
+            });
+            (r, g, b)
+        };
 
-        let mut img2_b: Vec<u8> = labels
-            .iter()
-            .map(|&i| centroids[i][2].round().clamp(0.0, 255.0) as u8)
-            .collect();
-
-        const LSB_MASK: u8 = 0b1111_1100;
-        for canal in [&mut img2_r, &mut img2_g, &mut img2_b] {
-            for valor in canal.iter_mut() {
-                *valor &= LSB_MASK;
+        if bitmask {
+            const LSB_MASK: u8 = 0b1111_1100;
+            for canal in [&mut img2_r, &mut img2_g, &mut img2_b] {
+                for valor in canal.iter_mut() {
+                    *valor &= LSB_MASK;
+                }
             }
         }
 
@@ -73,7 +90,9 @@ impl CompressedImage {
             [&mut img2_r, &mut img2_g, &mut img2_b]
                 .into_par_iter()
                 .map(|channel_data| {
-                    delta_encode(channel_data);
+                    if delta {
+                        delta_encode(channel_data);
+                    }
                     let huff_table = HuffTable::from_data(channel_data);
                     let (data, remainder) = huff_table.encode(channel_data);
 
