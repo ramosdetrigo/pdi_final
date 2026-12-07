@@ -1,4 +1,4 @@
-use rand::RngExt;
+use rand::{RngExt, SeedableRng, rngs::StdRng};
 use raylib::prelude::*;
 use rayon::prelude::*;
 use std::slice;
@@ -133,7 +133,7 @@ pub fn k_means(data: &[[u8; 3]], iter: usize, k: usize) -> (Vec<[f32; 3]>, Vec<u
 
         centroids = new_centroides;
 
-        if diff < 1.0e-6 {
+        if diff < 1.0e-12 {
             break;
         }
     }
@@ -150,7 +150,7 @@ fn initialize_centroids(data: &[[f32; 3]], k: usize) -> Vec<[f32; 3]> {
     );
 
     let n = data.len();
-    let mut rng = rand::rng();
+    let mut rng = StdRng::seed_from_u64(3);
     let mut centroids = Vec::with_capacity(k);
     let mut distancias = vec![0.0_f32; n];
 

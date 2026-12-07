@@ -1,13 +1,11 @@
 #![allow(clippy::chunks_exact_to_as_chunks)]
 #![allow(clippy::too_many_arguments)]
 
-use std::{env, time};
-
-use raylib::prelude::*;
-
 mod press;
 
-use crate::press::codec::CompressedImage;
+use press::codec::CompressedImage;
+use raylib::prelude::*;
+use std::{env, time};
 
 fn main() {
     let (mut rl, thread) = raylib::init()

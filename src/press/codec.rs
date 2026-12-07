@@ -45,7 +45,7 @@ impl CompressedImage {
             img2.push([pixel[0], pixel[1], pixel[2]]);
         }
 
-        let (centroids, labels) = k_means(&img2, 1000, 32);
+        let (centroids, labels) = k_means(&img2, 1000, 24);
 
         let mut img2_r: Vec<u8> = labels
             .iter()
