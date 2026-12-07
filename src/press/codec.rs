@@ -32,7 +32,7 @@ pub struct CompressedImage {
 
 impl CompressedImage {
     #[must_use]
-    pub fn encode(image: &Image, quality: u32, kmeans: bool, bitmask: bool, delta: bool) -> Self {
+    pub fn encode(image: &Image, quality: u32, kmeans: bool, bitmask: bool) -> Self {
         assert!(
             image.format() == PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8,
             "invalid image format"
@@ -90,9 +90,7 @@ impl CompressedImage {
             [&mut img2_r, &mut img2_g, &mut img2_b]
                 .into_par_iter()
                 .map(|channel_data| {
-                    if delta {
-                        delta_encode(channel_data);
-                    }
+                    delta_encode(channel_data);
                     let huff_table = HuffTable::from_data(channel_data);
                     let (data, remainder) = huff_table.encode(channel_data);
 

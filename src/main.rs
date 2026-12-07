@@ -49,7 +49,6 @@ fn main() {
     let mut quality = 3f32;
     let mut kmeans = true;
     let mut bitmask = true;
-    let mut delta = true;
 
     rl.gui_set_style(GuiControl::DEFAULT, GuiDefaultProperty::TEXT_SIZE, 24);
 
@@ -73,7 +72,6 @@ fn main() {
             guard.draw_texture(texture.as_ref().unwrap(), 0, 0, Color::WHITE);
             drop(guard);
 
-            d.gui_check_box(Rectangle::new(40., 500., 40., 40.), "delta", &mut delta);
             d.gui_check_box(Rectangle::new(40., 550., 40., 40.), "bitmask", &mut bitmask);
             d.gui_check_box(Rectangle::new(40., 600., 40., 40.), "kmeans", &mut kmeans);
             if kmeans {
@@ -100,7 +98,7 @@ fn main() {
             {
                 let timer = time::Instant::now();
                 let compressed_img =
-                    CompressedImage::encode(img, quality as u32 * 8, kmeans, bitmask, delta);
+                    CompressedImage::encode(img, quality as u32 * 8, kmeans, bitmask);
                 println!("{}ms to compress", timer.elapsed().as_micros() as f32 / 1e3);
 
                 let path = if file_path.is_empty() {
